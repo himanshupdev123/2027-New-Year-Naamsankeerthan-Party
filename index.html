@@ -24,7 +24,10 @@ body.done #clock{display:none}
 body.done #wish{display:block}
 button{position:fixed;right:12px;bottom:12px;background:#000a;color:var(--ivory);border:1px solid #fff5;border-radius:4px;padding:6px 12px;font:14px Marcellus,serif;cursor:pointer;opacity:.6}
 button:hover,button:focus-visible{opacity:1}
-:fullscreen button{display:none}
+:fullscreen #fs{display:none}
+#notice{font-size:min(4.5vw,4.5vh);margin-bottom:1.5vh;text-shadow:0 0 12px #000,0 0 4px #000}
+#sound{position:static;display:block;margin:0 auto 1.5vh;opacity:1;border-color:var(--gold);color:var(--gold);font-size:max(16px,2.4vh);padding:8px 18px}
+#notice[hidden],#sound[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -32,6 +35,8 @@ button:hover,button:focus-visible{opacity:1}
 <main>
 <h1>2027 New Year <span>Naama Sankeerthan Party&nbsp;!</span></h1>
 <div aria-label="Time left until midnight">
+<p id="notice">We will be starting at 11:37 PM</p>
+<button id="sound" hidden>Click once to turn on sound</button>
 <div id="clock">
 <div><b id="h">00</b><span>Hours</span></div>
 <div><b id="m">00</b><span>Minutes</span></div>
@@ -40,20 +45,50 @@ button:hover,button:focus-visible{opacity:1}
 <div id="wish" role="status"><h2>Happy New Year</h2><p>Ram Krishna Hari</p></div>
 </div>
 </main>
+<audio id="audio" src="jai_jai_rama_krishna_haari_part01.mp3" preload="auto"></audio>
 <button id="fs">Full screen</button>
 <script>
 // Midnight at the start of 1 January 2027, Indian Standard Time
 let target = new Date("2027-01-01T00:00:00+05:30").getTime();
-// Rehearsal: add ?test=10 to the address to reach "midnight" in 10 seconds
+// Rehearsal: ?test=10 reaches midnight in 10 seconds; ?test=1390 starts the audio in 10 seconds
 const test = Number(new URLSearchParams(location.search).get("test"));
 if (test > 0) target = Date.now() + test * 1000;
 
+// The recording starts 23 minutes before midnight (11:37 PM IST)
+const start = target - 23*60*1000;
+const audio = document.getElementById("audio");
+const notice = document.getElementById("notice");
+const sound = document.getElementById("sound");
+let ready = false;
+
+// Play from the right place, so a late or reloaded page stays in step
+function playIfDue(){
+  const elapsed = (Date.now() - start) / 1000;
+  if (!ready || !audio.paused || elapsed < 0 || elapsed >= (audio.duration || 1440)) return;
+  audio.currentTime = elapsed;
+  audio.play().catch(() => { ready = false; sound.hidden = false; });
+}
+
+// Check on opening whether this browser allows sound; ask for a click only if it does not
+function unlock(){
+  if (ready) return;
+  const done = () => { ready = true; sound.hidden = true; };
+  if (Date.now() >= start) { done(); return playIfDue(); }
+  audio.volume = 0;
+  audio.play().then(() => { audio.pause(); audio.volume = 1; done(); })
+    .catch(() => { audio.volume = 1; sound.hidden = false; });
+}
+document.addEventListener("click", unlock);
+
 function tick(){
+  notice.hidden = Date.now() >= start;
+  playIfDue();
   const left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
   const parts = {h: Math.floor(left/3600), m: Math.floor(left/60)%60, s: left%60};
   for (const k in parts) document.getElementById(k).textContent = String(parts[k]).padStart(2,"0");
   document.body.classList.toggle("done", left === 0);
 }
+unlock();
 tick();
 setInterval(tick, 250);
 
